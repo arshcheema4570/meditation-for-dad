@@ -14,9 +14,6 @@ importers:
       kokoro-js:
         specifier: 1.2.1
         version: 1.2.1
-      phonon-tts:
-        specifier: 0.6.0
-        version: 0.6.0
     devDependencies:
       vite:
         specifier: 7.1.11
@@ -647,9 +644,6 @@ packages:
   phonemizer@1.2.1:
     resolution: {integrity: sha512-v0KJ4mi2T4Q7eJQ0W15Xd4G9k4kICSXE8bpDeJ8jisL4RyJhNWsweKTOi88QXFc4r4LZlz5jVL5lCHhkpdT71A==}
 
-  phonon-tts@0.6.0:
-    resolution: {integrity: sha512-e0laQ2j9CRkTuio+t+ySlGpq7hqPYnPp9VREzvVaHGCj0yglql6TPyT5M0j9hSpq+p/OFB6OeIOGxl4s+OMwSw==}
-
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
@@ -1192,7 +1186,6 @@ snapshots:
 
   phonemizer@1.2.1: {}
 
-  phonon-tts@0.6.0: {}
 
   picocolors@1.1.1: {}
 

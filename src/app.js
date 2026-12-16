@@ -1,5 +1,4 @@
 /* Meditation for Dad — offline guided meditation (English + Hindi). */
-import { PhononTTS } from 'phonon-tts';
 import './styles.css';
 
 const $ = (id) => document.getElementById(id);
@@ -18,15 +17,15 @@ const STR = {
     breathingRound: (i, n) => `Breathing · round ${i} of ${n}`,
     complete: '✓ Complete — ', minutes: ' minutes. Well done.',
     breatheIn: 'Breathe in', hold: 'Hold', breatheOut: 'Breathe out', ready: 'ready',
-    preparingPhonon: 'Preparing natural voice…',
-    phononReady: (n) => `Natural voice ready · ${n} voices · offline from now on`,
-    phononUnavailable: 'Natural voice unavailable — using device voice.',
+    preparingNano: 'Preparing natural voice…',
+    nanoReady: 'Natural voice ready · af_heart · offline from now on',
+    nanoUnavailable: 'Natural voice unavailable — using device voice.',
     downloadFailed: 'Download failed — check connection and retry. (Needs HTTPS or localhost.)',
-    loadPhononFirst: 'Load the natural voice first',
-    phononDownload: 'Download natural voice',
-    phononStatus: 'One-time download (~35 MB), then offline forever.',
+    loadNanoFirst: 'Load the natural voice first',
+    nanoDownload: 'Download natural voice',
+    nanoStatus: 'One-time download (~25 MB), then offline forever.',
     downloading: 'Downloading…', tryAgain: 'Try again',
-    phononOnlyEn: 'Phonon speaks English only.',
+    nanoOnlyEn: 'nano-edge-tts speaks English only.',
     whyMind: 'Mindfulness → stress & focus',
     whyMindP: 'Meta-analyses link regular mindfulness practice to lower perceived stress and better sustained attention.',
     whyBreath: 'Slow breathing → calm physiology',
@@ -43,15 +42,15 @@ const STR = {
     breathingRound: (i, n) => `साँस · चक्र ${i} / ${n}`,
     complete: '✓ पूरा हुआ — ', minutes: ' मिनट। बहुत अच्छा।',
     breatheIn: 'साँस अंदर', hold: 'रुकें', breatheOut: 'साँस बाहर', ready: 'तैयार',
-    preparingPhonon: 'नेचुरल आवाज़ तैयार हो रही है…',
-    phononReady: (n) => `नेचुरल आवाज़ तैयार · ${n} आवाज़ें · अब से ऑफ़लाइन`,
-    phononUnavailable: 'नेचुरल आवाज़ उपलब्ध नहीं — डिवाइस आवाज़ इस्तेमाल हो रही है।',
+    preparingNano: 'नेचुरल आवाज़ तैयार हो रही है…',
+    nanoReady: 'नेचुरल आवाज़ तैयार · af_heart · अब से ऑफ़लाइन',
+    nanoUnavailable: 'नेचुरल आवाज़ उपलब्ध नहीं — डिवाइस आवाज़ इस्तेमाल हो रही है।',
     downloadFailed: 'डाउनलोड नहीं हुआ — कनेक्शन जाँचें और फिर कोशिश करें। (HTTPS या localhost चाहिए।)',
-    loadPhononFirst: 'पहले नेचुरल आवाज़ लोड करें',
-    phononDownload: 'नेचुरल आवाज़ डाउनलोड करें',
-    phononStatus: 'एक बार डाउनलोड (~35 MB), फिर हमेशा ऑफ़लाइन।',
+    loadNanoFirst: 'पहले नेचुरल आवाज़ लोड करें',
+    nanoDownload: 'नेचुरल आवाज़ डाउनलोड करें',
+    nanoStatus: 'एक बार डाउनलोड (~25 MB), फिर हमेशा ऑफ़लाइन।',
     downloading: 'डाउनलोड हो रहा है…', tryAgain: 'फिर कोशिश करें',
-    phononOnlyEn: 'Phonon सिर्फ अंग्रेज़ी बोलता है।',
+    nanoOnlyEn: 'nano-edge-tts सिर्फ अंग्रेज़ी बोलता है।',
     whyMind: 'माइंडफुलनेस → तनाव और फोकस में राहत',
     whyMindP: 'अध्ययनों से पता चलता है कि नियमित माइंडफुलनेस से तनाव कम होता है और ध्यान बेहतर होता है।',
     whyBreath: 'धीमी साँस → शरीर शांत होता है',
@@ -90,16 +89,17 @@ document.querySelectorAll('#langSeg button').forEach((b) => {
 
 /* ================= TTS ================= */
 let voices = [], voiceIdx = 0, ttsRate = 0.95;
-// 'phonon' = Phonon 31M, the default English voice · 'device' = built-in TTS.
-// Hindi always uses the device voice (hi-IN): Phonon is English-only.
-let engine = localStorage.getItem('meditation.engine') || 'phonon';
-if (!['phonon', 'device'].includes(engine)) engine = 'phonon'; // old installs stored a different engine name; anything else falls back to Phonon
-let tts = null, phononVoice = null;
-let phononAudio = null, phononGain = null;
+// 'nano' = nano-edge-tts (af_heart), the default English voice; 'device' = built-in TTS.
+// Hindi always uses the device voice (hi-IN): nano-edge-tts is English-only.
+let engine = localStorage.getItem('meditation.engine') || 'nano';
+if (engine === 'phonon') engine = 'nano'; // pre-nano installs stored the old engine name
+if (!['nano', 'device'].includes(engine)) engine = 'nano';
+let nanoReady = false;
+let nanoAudio = null, nanoGain = null;
 let activeSources = [];
 let lastEnd = 0;
 
-function effectiveEngine() { return lang === 'hi' ? 'device' : engine; } // Phonon is English-only, so Hindi uses the native device voice
+function effectiveEngine() { return lang === 'hi' ? 'device' : engine; } // nano-edge-tts is English-only, so Hindi uses the native device voice
 
 function loadVoices() {
   const prefix = lang === 'hi' ? 'hi' : 'en';
@@ -124,18 +124,17 @@ $('rateIn').oninput = (e) => { ttsRate = parseFloat(e.target.value) || 0.95; };
 function populateVoicePick() {
   const pick = $('voicePick'); pick.innerHTML = '';
   const eff = effectiveEngine();
-  if (eff === 'phonon') {
-    if (tts) {
-      tts.voices.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v; pick.appendChild(o); });
-      pick.value = phononVoice; pick.disabled = false;
-    } else { pick.innerHTML = '<option>' + t('loadPhononFirst') + '</option>'; pick.disabled = true; }
+  if (eff === 'nano') {
+    if (nanoReady) {
+      const o = document.createElement('option'); o.value = 'af_heart'; o.textContent = 'af_heart (nano-edge-tts)'; pick.appendChild(o);
+      pick.value = 'af_heart'; pick.disabled = false;
+    } else { pick.innerHTML = '<option>' + t('loadNanoFirst') + '</option>'; pick.disabled = true; }
   } else {
     loadVoices();
   }
   pick.onchange = () => {
     const e2 = effectiveEngine();
-    if (e2 === 'phonon') phononVoice = pick.value;
-    else voiceIdx = +pick.value;
+    if (e2 !== 'nano') voiceIdx = +pick.value; // nano has a single voice (af_heart)
   };
 }
 
@@ -144,9 +143,9 @@ function setEngine(e, silent) {
   engine = e; localStorage.setItem('meditation.engine', engine);
   const eff = effectiveEngine();
   document.querySelectorAll('#engineSeg button').forEach((x) => x.classList.toggle('on', x.dataset.eng === eff));
-  const phBtn = document.querySelector('#engineSeg button[data-eng="phonon"]');
-  if (phBtn) { phBtn.disabled = lang === 'hi'; phBtn.title = lang === 'hi' ? t('phononOnlyEn') : ''; }
-  $('phononRow').style.display = eff === 'phonon' ? '' : 'none';
+  const phBtn = document.querySelector('#engineSeg button[data-eng="nano"]');
+  if (phBtn) { phBtn.disabled = lang === 'hi'; phBtn.title = lang === 'hi' ? t('nanoOnlyEn') : ''; }
+  $('nanoRow').style.display = eff === 'nano' ? '' : 'none';
   populateVoicePick();
   if (!silent) { /* voice pick refreshes via populateVoicePick */ }
 }
@@ -154,40 +153,37 @@ document.querySelectorAll('#engineSeg button').forEach((b) => { b.onclick = () =
 
 function ensureAudio() {
   try {
-    if (!phononAudio) {
-      phononAudio = new (window.AudioContext || window.webkitAudioContext)();
-      phononGain = phononAudio.createGain(); phononGain.gain.value = 1;
-      phononGain.connect(phononAudio.destination);
+    if (!nanoAudio) {
+      nanoAudio = new (window.AudioContext || window.webkitAudioContext)();
+      nanoGain = nanoAudio.createGain(); nanoGain.gain.value = 1;
+      nanoGain.connect(nanoAudio.destination);
     }
-    if (phononAudio.state === 'suspended') phononAudio.resume();
+    if (nanoAudio.state === 'suspended') nanoAudio.resume();
   } catch (e) {}
 }
 
-async function loadPhonon() {
-  if (tts) return;
+async function loadNano() {
+  if (nanoReady) return;
   ensureAudio(); // user gesture: unlock audio now
-  const btn = $('phononBtn'), st = $('phononStatus');
+  const btn = $('nanoBtn'), st = $('nanoStatus');
   const say = (x) => { st.textContent = x; if (!$('player').hidden) $('plStep').textContent = x; };
   btn.disabled = true; btn.textContent = t('downloading');
-  say(t('preparingPhonon'));
+  say(t('preparingNano'));
   try {
-    tts = await PhononTTS.load({ lang: 'en', device: 'auto', quant: 'q8',
-      onProgress: ({ loaded, total, cached }) => {
-        say(cached ? 'Reading the local voice cache…'
-          : total ? `${t('preparingPhonon')} ${Math.round((loaded / total) * 100)}%`
-          : `${t('preparingPhonon')} ${Math.round(loaded / 1048576)} MB`);
-      } });
-    phononVoice = tts.voices[0];
+    if (typeof NanoTTS === 'undefined') throw new Error('nano-tts.js not loaded');
+    await NanoTTS.load({ styleUrl: './vendor/nano-tts/af_heart.bin',
+      onProgress: (frac) => { say(`${t('preparingNano')} ${Math.round(frac * 100)}%`); } });
+    nanoReady = true;
     populateVoicePick();
-    btn.textContent = 'Natural voice ready ✓';
-    say(t('phononReady', tts.voices.length));
+    btn.textContent = 'Natural voice ready \u2713';
+    say(t('nanoReady'));
   } catch (e) {
     console.error(e);
     btn.disabled = false; btn.textContent = t('tryAgain');
     say(t('downloadFailed'));
   }
 }
-$('phononBtn').onclick = loadPhonon;
+$('nanoBtn').onclick = loadNano;
 $('voiceSettingsBtn').onclick = () => { $('voiceCard').hidden = !$('voiceCard').hidden; };
 
 function speakDevice(text) {
@@ -209,24 +205,23 @@ function splitSentences(text) {
   return text.match(/[^.!?]+[.!?]+["']?|\S[^.!?]*$/g)?.map((s) => s.trim()).filter(Boolean) || [text];
 }
 
-async function speakPhononPart(part, run) {
+async function speakNanoPart(part, run) {
   ensureAudio();
-  const stream = tts.stream(part, { voice: phononVoice, signal: run.abort.signal });
-  let cursor = Math.max(phononAudio.currentTime, lastEnd);
-  for await (const pcm of stream) {
-    if (run.cancelled) break;
-    const buf = phononAudio.createBuffer(1, pcm.length, tts.sampleRate);
-    buf.getChannelData(0).set(pcm);
-    const src = phononAudio.createBufferSource();
-    src.buffer = buf; src.playbackRate.value = ttsRate; src.connect(phononGain);
-    activeSources.push(src);
-    src.onended = () => { const i = activeSources.indexOf(src); if (i >= 0) activeSources.splice(i, 1); };
-    cursor = Math.max(cursor, phononAudio.currentTime);
-    src.start(cursor); cursor += buf.duration / ttsRate;
-  }
-  await stream.done.catch(() => {});
+  // Pre-buffer: synthesize the whole part first, then play one buffer,
+  // so a slow CPU costs a pause before speech, never stutter during it.
+  const pcm = await NanoTTS.synthesize(part);
+  if (run.cancelled || !pcm.length) return;
+  let cursor = Math.max(nanoAudio.currentTime, lastEnd);
+  const buf = nanoAudio.createBuffer(1, pcm.length, 24000);
+  buf.copyToChannel(pcm, 0);
+  const src = nanoAudio.createBufferSource();
+  src.buffer = buf; src.playbackRate.value = ttsRate; src.connect(nanoGain);
+  activeSources.push(src);
+  src.onended = () => { const i = activeSources.indexOf(src); if (i >= 0) activeSources.splice(i, 1); };
+  cursor = Math.max(cursor, nanoAudio.currentTime);
+  src.start(cursor); cursor += buf.duration / ttsRate;
   lastEnd = cursor;
-  const waitMs = Math.max(0, (cursor - phononAudio.currentTime) * 1000);
+  const waitMs = Math.max(0, (cursor - nanoAudio.currentTime) * 1000);
   await csleep(waitMs + 250, run);
 }
 
@@ -235,9 +230,18 @@ async function speak(text, run) {
   for (const part of splitSentences(text)) {
     if (run.cancelled) break;
     try {
-      if (eff === 'phonon' && tts) await speakPhononPart(part, run);
+      if (eff === 'nano' && nanoReady) await speakNanoPart(part, run);
       else await speakDevice(part);
-    } catch (e) { if (!run.cancelled) console.error('speak failed', e); }
+    } catch (e) {
+      if (!run.cancelled) {
+        // Visible fallback: name the device voice in the status line,
+        // then speak with it — never silent.
+        console.error('nano speak failed, falling back to device voice', e);
+        $('nanoStatus').textContent = t('nanoUnavailable');
+        if (!$('player').hidden) $('plStep').textContent = t('nanoUnavailable');
+        await speakDevice(part);
+      }
+    }
   }
 }
 
@@ -503,11 +507,11 @@ async function startMeditation(raw) {
   $('breathWrap').hidden = true;
   const eff = effectiveEngine();
   ensureAudio(); // user gesture: unlock audio
-  if (eff === 'phonon' && !tts) {
-    $('plStep').textContent = t('preparingPhonon');
-    await loadPhonon(); // one-time download; speak() falls back to device TTS if it fails
+  if (eff === 'nano' && !nanoReady) {
+    $('plStep').textContent = t('preparingNano');
+    await loadNano(); // one-time download; speak() falls back to device TTS if it fails
     if (run.cancelled) return;
-    if (!tts) $('plStep').textContent = t('phononUnavailable');
+    if (!nanoReady) $('plStep').textContent = t('nanoUnavailable');
   }
   runSession(sess, run);
 }
